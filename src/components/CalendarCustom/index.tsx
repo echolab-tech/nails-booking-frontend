@@ -1,4 +1,5 @@
 "use client";
+import ServiceOrdersPanel from "./ServiceOrdersPanel";
 import React, {
   useState,
   useEffect,
@@ -1478,6 +1479,16 @@ const FullCalenDarCustom: React.FC<any> = () => {
                       )}
                     </div>
                     <div className="max-h-[85%] overflow-y-auto px-6.5">
+                      {eventId && <ServiceOrdersPanel
+                        key={eventId}
+                        bookingId={eventId}
+                        canManage={canManage}
+                        onCheckIn={() => {
+                          fetchAllData(calendarStartDate, calendarEndDate);
+                          setOpenBooking(false);
+                          toast.success("Check-in/service tickets saved. Reopen the appointment to view tickets.");
+                        }}
+                      />}
                       <h3 className="font-medium text-black dark:text-white">
                         Services
                       </h3>
