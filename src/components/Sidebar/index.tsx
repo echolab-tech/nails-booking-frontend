@@ -216,6 +216,11 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
               </SidebarLinkGroup>}
               {/* <!-- Menu Item Dashboard --> */}
 
+              {hasPermission(auth?.user, "service_orders.view") && <li>
+                <Link href="/service-orders" className="group relative flex items-center gap-2.5 rounded-sm px-4 py-2 font-medium text-bodydark1 hover:bg-graydark">
+                  Service Orders
+                </Link>
+              </li>}
               {/* <!-- Menu Item Calendar --> */}
               {hasPermission(auth?.user, "appointments.view_all") && <li>
                 <Link

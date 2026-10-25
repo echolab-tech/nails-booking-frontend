@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { http } from "@/lib/http";
 import type { AxiosResponse } from "axios";
+import ServiceOrderPrintModal from "./ServiceOrderPrintModal";
 
 type Order = {
   id: number;
@@ -24,14 +25,20 @@ type OrderData = {
   orders: Order[];
 };
 
-export default function ServiceOrdersPanel({ bookingId, canManage, onCheckIn }: {
+export default function ServiceOrdersPanel({ bookingId, canManage, canPrint, onCheckIn }: {
   bookingId: string;
   canManage: boolean;
+  canPrint: boolean;
   onCheckIn: () => void;
 }) {
   const [data, setData] = useState<OrderData | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [printId, setPrintId] = useState<number | null>(null);
+  const printTicket = (id: number) => {
+    if (busy || !canPrint) return;
+    setPrintId(id);
+  };
 
   useEffect(() => {
     let active = true;
@@ -64,8 +71,9 @@ export default function ServiceOrdersPanel({ bookingId, canManage, onCheckIn }: 
   };
 
   return <section className="my-4 rounded border border-stroke p-4" aria-label="Service orders">
+    {canPrint && printId !== null && <ServiceOrderPrintModal key={printId} ticketId={printId} onClose={() => setPrintId(null)} />}
     <h3 className="font-semibold">Service orders</h3>
-    <p className="text-sm">Created at check-in. These are service tickets, not payment receipts. Printing and POS are not available yet.</p>
+    <p className="text-sm">Created at check-in. These are service tickets, not payment receipts. POS is not available yet. The first Print click records the print-request time; preview alone does not.</p>
     {error && <p role="alert" className="my-2 text-red">{error}</p>}
     {!data && !error && <p>Loading service orders...</p>}
     {data?.has_legacy_payment && <p className="my-2">This appointment has a legacy payment. No new tickets can be created or updated.</p>}
@@ -84,6 +92,12 @@ export default function ServiceOrdersPanel({ bookingId, canManage, onCheckIn }: 
         </li>)}
       </ul>
       <p>Estimated total: {(order.snapshot.total_cents / 100).toFixed(2)}</p>
+      {canPrint && <button type="button"
+        disabled={busy || order.status !== "OPEN" || order.source_changed || !!data.source_problem}
+        onClick={() => printTicket(order.id)}
+        className="mt-2 rounded bg-primary px-4 py-2 text-white disabled:opacity-50">
+        Preview / Print 80mm
+      </button>}
     </article>)}
     {canManage && data && !data.has_legacy_payment && <div className="mt-3">
       {!data.orders.length

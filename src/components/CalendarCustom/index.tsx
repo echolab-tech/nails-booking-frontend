@@ -1483,6 +1483,7 @@ const FullCalenDarCustom: React.FC<any> = () => {
                         key={eventId}
                         bookingId={eventId}
                         canManage={canManage}
+                        canPrint={isManager}
                         onCheckIn={() => {
                           fetchAllData(calendarStartDate, calendarEndDate);
                           setOpenBooking(false);
