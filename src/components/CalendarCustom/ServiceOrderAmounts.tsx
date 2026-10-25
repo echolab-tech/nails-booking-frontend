@@ -12,7 +12,7 @@ const cents = (value: string): number | null => {
   return Number(whole) * 100 + Number(decimal.padEnd(2, "0"));
 };
 
-export default function ServiceOrderAmounts({ ticket, onSaved }: { ticket: AmountTicket; onSaved: () => Promise<void> }) {
+export default function ServiceOrderAmounts({ ticket, onSaved, onDirty }: { ticket: AmountTicket; onSaved: () => Promise<void>; onDirty?: () => void }) {
   const [actual, setActual] = useState(ticket.allocation ? money(ticket.allocation.actual_cents) : "");
   const [choice, setChoice] = useState(ticket.allocation ? (ticket.allocation.has_helper ? "yes" : "no") : "");
   const [rows, setRows] = useState(() => ticket.allocation?.helpers?.length ? ticket.allocation.helpers.map(h => ({ id: String(h.helper_id), amount: money(h.amount_cents) })) : [{ id: "", amount: "" }]);
@@ -47,7 +47,7 @@ export default function ServiceOrderAmounts({ ticket, onSaved }: { ticket: Amoun
       setError(e?.response?.data?.message || e?.data?.message || "Unable to save. Reopen the ticket to check the latest amounts before retrying.");
     } finally { setBusy(false); }
   };
-  return <form onSubmit={submit} className="my-4 rounded border border-slate-400 bg-white p-3">
+  return <form onSubmit={submit} onChange={onDirty} className="my-4 rounded border border-slate-400 bg-white p-3">
     <h3 className="font-semibold">Actual amount & Helper</h3>
     <p className="text-sm">Saved separately from the printed price. No payment is taken here.</p>
     <fieldset disabled={busy || saved} className="space-y-3 disabled:opacity-60">
@@ -57,9 +57,9 @@ export default function ServiceOrderAmounts({ ticket, onSaved }: { ticket: Amoun
         {rows.map((row, index) => <div key={index} className="flex flex-wrap items-center gap-2 rounded border p-2">
           <label>Helper {index + 1}<select aria-label={`Helper technician ${index + 1}`} value={row.id} onChange={e => setRows(previous => previous.map((item, i) => i === index ? { ...item, id: e.target.value } : item))} className="ml-2 rounded border p-2"><option value="">Select technician</option>{helpers.map(helper => <option key={helper.id} value={helper.id} disabled={rows.some((item, i) => i !== index && item.id === String(helper.id))}>{helper.name}</option>)}</select></label>
           <label>Amount ($)<input aria-label={`Helper amount ${index + 1}`} inputMode="decimal" value={row.amount} onChange={e => setRows(previous => previous.map((item, i) => i === index ? { ...item, amount: e.target.value } : item))} className="ml-2 w-28 rounded border p-2" /></label>
-          <button type="button" aria-label={`Remove helper ${index + 1}`} onClick={() => setRows(previous => previous.filter((_, i) => i !== index))} className="underline">Remove</button>
+          <button type="button" aria-label={`Remove helper ${index + 1}`} onClick={() => { onDirty?.(); setRows(previous => previous.filter((_, i) => i !== index)); }} className="underline">Remove</button>
         </div>)}
-        <button type="button" disabled={!loaded || rows.length >= helpers.length} onClick={() => setRows(previous => [...previous, { id: "", amount: "" }])} className="rounded border px-3 py-2 disabled:opacity-50">Add helper</button>
+        <button type="button" disabled={!loaded || rows.length >= helpers.length} onClick={() => { onDirty?.(); setRows(previous => [...previous, { id: "", amount: "" }]); }} className="rounded border px-3 py-2 disabled:opacity-50">Add helper</button>
         <p className="text-sm">Based on the weekly schedule for the service day, not attendance. Primary technician excluded.</p>
         {loaded && !helpers.length && <p>No eligible helpers on this service day.</p>}
       </>}
