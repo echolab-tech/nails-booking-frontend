@@ -2,6 +2,7 @@
 
 import { FormEvent, useRef, useState } from "react";
 import ServiceOrderPrintModal from "@/components/CalendarCustom/ServiceOrderPrintModal";
+import CancellationInbox from "@/components/CalendarCustom/CancellationInbox";
 import ServiceOrderAmounts, { Allocation } from "@/components/CalendarCustom/ServiceOrderAmounts";
 import { hasPermission } from "@/lib/staff-access";
 import type { AxiosResponse } from "axios";
@@ -14,6 +15,7 @@ type Ticket = {
   read_only: boolean; source_changed: boolean; source_problem: string | null;
   allocation: Allocation | null; amount_version: string;
   source_valid: boolean; held_at: string | null; held_by: number | null;
+  cancel_in_window: boolean; cancel_scan_proof?: string;
   snapshot: { customer_name: string | null; assistant_name: string; total_cents: number;
     items: { booking_detail_id: number; name: string; amount_cents: number }[] };
 };
@@ -33,6 +35,17 @@ export default function ServiceOrdersPage() {
   const [dirty, setDirty] = useState<Record<number, boolean>>({});
   const [notice, setNotice] = useState("");
   const pending = useRef<{ signature: string; request_id: string } | null>(null);
+  const cancelRequests = useRef<Record<number, { version: string; id: string }>>({});
+  const cancelTicket = async (ticket: Ticket) => {
+    if (busy || !window.confirm(`Cancel ticket #${ticket.id}?\n${ticket.snapshot.items.map(item => item.name).join("\n")}\nOnly these services will be removed from Calendar. Other tickets remain unchanged.`)) return;
+    setBusy(true); setError(""); setNotice("");
+    if (cancelRequests.current[ticket.id]?.version !== ticket.amount_version) cancelRequests.current[ticket.id] = { version: ticket.amount_version, id: crypto.randomUUID() };
+    try {
+      const result = await http.post<any, AxiosResponse<{ data: Ticket }>>(`/service-orders/${ticket.id}/cancel`, { request_id: cancelRequests.current[ticket.id].id, version: ticket.amount_version, scan_proof: ticket.cancel_scan_proof });
+      select(result.data.data); setPage(null);
+      setNotice(`Ticket #${ticket.id} cancelled. Its services were removed from Calendar and the cancellation was recorded for Manager.`);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
   const fail = (e: any) => setError(e?.response?.data?.message || e?.data?.message || "Unable to load ticket.");
   const select = (ticket: Ticket) => { setTickets(previous => [ticket, ...previous.filter(item => item.id !== ticket.id)]); setDirty(previous => ({ ...previous, [ticket.id]: false })); setChoices(previous => ({ ...previous, [ticket.id]: "" })); };
   const scan = async (event: FormEvent) => {
@@ -79,6 +92,7 @@ export default function ServiceOrdersPage() {
   return <DefaultLayout><div className="mx-auto max-w-5xl p-4">
     {auth?.isManager && printId !== null && <ServiceOrderPrintModal key={printId} ticketId={printId} onClose={() => setPrintId(null)} />}
     <h1 className="mb-4 text-2xl font-semibold">Service Orders</h1>
+    {hasPermission(auth?.user, "service_orders.cancel_notifications") && <CancellationInbox />}
     <p className="mb-3">Scan to view a ticket and enter actual amounts. Viewing or saving amounts does not Pay, Hold or Cancel it.</p>
     <form onSubmit={scan} className="flex gap-2">
       <input ref={input} autoFocus aria-label="Scan service ticket barcode" value={token} onChange={e => setToken(e.target.value)} autoComplete="off" maxLength={40} className="min-w-0 flex-1 rounded border p-2 text-black" placeholder="Focus here and scan barcode" />
@@ -99,7 +113,9 @@ export default function ServiceOrdersPage() {
       {ticket.status === "READY_TO_PAY" && <p>Prepared for payment, NOT paid. Payment collection will be implemented in the next checkout steps.</p>}
       {ticket.status === "READY_TO_PAY" && ticket.source_valid && hasPermission(auth?.user, "service_orders.decide") && <button disabled={busy} className="my-3 rounded border p-2" onClick={() => decide([{ id: ticket.id, version: ticket.amount_version, action: "release" }])}>Return to editing (no payment taken)</button>}
       <p>First print request: {ticket.printed_at ? new Date(ticket.printed_at).toLocaleString() : "Not requested"}</p>
-      {ticket.cancel_deadline && <p>10-minute deadline: {new Date(ticket.cancel_deadline).toLocaleString()} (Cancel action not implemented yet)</p>}
+      {ticket.cancel_deadline && <p>10-minute deadline: {new Date(ticket.cancel_deadline).toLocaleString()}</p>}
+      {ticket.source_valid && (hasPermission(auth?.user, "service_orders.cancel_override") || (index === 0 && ticket.status === "OPEN" && ticket.cancel_in_window && ticket.cancel_scan_proof && hasPermission(auth?.user, "service_orders.cancel"))) && <button disabled={busy} onClick={() => cancelTicket(ticket)} className="my-3 rounded border border-red p-2 text-red">Cancel this ticket</button>}
+      {ticket.status === "CANCELLED" && <p className="font-semibold">Cancelled — ticket history is preserved. Other tickets are unchanged.</p>}
       {ticket.read_only && <p className="font-semibold">Amounts locked — held, prepared for payment, inactive, paid or appointment changed. {ticket.source_problem}</p>}
       {auth?.isManager && !ticket.read_only && <button type="button" onClick={() => setPrintId(ticket.id)} className="underline">Preview / Print 80mm</button>}
       <button className="ml-4 underline" onClick={() => setTickets(previous => previous.filter(item => item.id !== ticket.id))}>Close view</button>
