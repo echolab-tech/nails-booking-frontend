@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import ServiceOrderPrintModal from "@/components/CalendarCustom/ServiceOrderPrintModal";
 import CancellationInbox from "@/components/CalendarCustom/CancellationInbox";
 import ServiceOrderAmounts, { Allocation } from "@/components/CalendarCustom/ServiceOrderAmounts";
@@ -15,6 +15,7 @@ type Ticket = {
   read_only: boolean; source_changed: boolean; source_problem: string | null;
   allocation: Allocation | null; amount_version: string;
   source_valid: boolean; held_at: string | null; held_by: number | null;
+  service_completed_at: string | null;
   cancel_in_window: boolean; cancel_scan_proof?: string;
   snapshot: { customer_name: string | null; assistant_name: string; total_cents: number;
     items: { booking_detail_id: number; name: string; amount_cents: number }[] };
@@ -35,6 +36,15 @@ export default function ServiceOrdersPage() {
   const [dirty, setDirty] = useState<Record<number, boolean>>({});
   const [notice, setNotice] = useState("");
   const pending = useRef<{ signature: string; request_id: string } | null>(null);
+  useEffect(() => {
+    const openFromUrl = (id: string | null) => { if (id && /^\d+$/.test(id)) void open(Number(id)); };
+    openFromUrl(new URLSearchParams(window.location.search).get("ticket"));
+    const onOpen = (event: Event) => openFromUrl(String((event as CustomEvent).detail || ""));
+    window.addEventListener("nails:open-ticket", onOpen);
+    return () => window.removeEventListener("nails:open-ticket", onOpen);
+    // Only open the linked ticket into the working set; never reset existing tickets.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const cancelRequests = useRef<Record<number, { version: string; id: string }>>({});
   const cancelTicket = async (ticket: Ticket) => {
     if (busy || !window.confirm(`Cancel ticket #${ticket.id}?\n${ticket.snapshot.items.map(item => item.name).join("\n")}\nOnly these services will be removed from Calendar. Other tickets remain unchanged.`)) return;
@@ -81,7 +91,8 @@ export default function ServiceOrdersPage() {
     try {
       const result = await http.post<any, AxiosResponse<{ data: { orders: Ticket[] } }>>("/service-orders/decisions", { request_id: pending.current.request_id, items });
       result.data.data.orders.forEach(select); setPage(null); pending.current = null;
-      setNotice("Decisions saved. Ready to pay is not Paid; no money has been collected and no payment-success notification was sent.");
+      setNotice("Decisions saved. Pay/Hold marks these services finished and releases their remaining time. Other appointments and blocked time still apply. Ready to pay is NOT paid.");
+      if (items.every(item => item.action === "hold")) { setTickets(previous => previous.filter(ticket => !items.some(item => item.id === ticket.id))); input.current?.focus(); }
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   const openTickets = tickets.filter(ticket => ticket.status === "OPEN" && ticket.source_valid);
@@ -105,6 +116,7 @@ export default function ServiceOrdersPage() {
       <p>{ticket.snapshot.customer_name || "Guest"} · {ticket.snapshot.assistant_name}</p>
       {ticket.snapshot.items.map(item => <p key={item.booking_detail_id}>{item.name} — {(item.amount_cents / 100).toFixed(2)}</p>)}
       <p>Estimated total: {(ticket.snapshot.total_cents / 100).toFixed(2)}</p>
+      {ticket.service_completed_at && <p>Service finished: {ticket.service_completed_at}. Reopening this ticket only reopens amount editing.</p>}
       {ticket.allocation && <div><p>Saved actual: ${(ticket.allocation.actual_cents / 100).toFixed(2)} · Primary: ${(ticket.allocation.primary_cents / 100).toFixed(2)} · Helpers total: ${(ticket.allocation.helper_cents / 100).toFixed(2)}</p>{ticket.allocation.helpers.map(helper => <p key={helper.helper_id}>{helper.helper_name}: ${(helper.amount_cents / 100).toFixed(2)}</p>)}</div>}
       {!ticket.read_only && hasPermission(auth?.user ?? null, "service_orders.amounts") && <ServiceOrderAmounts key={`${ticket.id}-${ticket.amount_version}`} ticket={ticket} onDirty={() => setDirty(previous => ({ ...previous, [ticket.id]: true }))} onSaved={() => open(ticket.id)} />}
       {ticket.status === "OPEN" && ticket.source_valid && hasPermission(auth?.user, "service_orders.decide") && <label className="my-3 block">Decision for ticket #{ticket.id}<select disabled={busy} value={choices[ticket.id] || ""} onChange={e => setChoices(previous => ({ ...previous, [ticket.id]: e.target.value }))} className="ml-2 rounded border p-2"><option value="">Choose action</option><option value="pay">Pay now — prepare payment</option><option value="hold">Hold off</option></select></label>}
