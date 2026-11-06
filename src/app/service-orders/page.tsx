@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import ServiceOrderPrintModal from "@/components/CalendarCustom/ServiceOrderPrintModal";
 import CancellationInbox from "@/components/CalendarCustom/CancellationInbox";
 import ServiceOrderAmounts, { Allocation } from "@/components/CalendarCustom/ServiceOrderAmounts";
+import CheckoutQuotePreview from "@/components/CalendarCustom/CheckoutQuotePreview";
 import { hasPermission } from "@/lib/staff-access";
 import type { AxiosResponse } from "axios";
 import DefaultLayout from "@/components/Layouts/DefaultLayout";
@@ -133,6 +134,7 @@ export default function ServiceOrdersPage() {
       <button className="ml-4 underline" onClick={() => setTickets(previous => previous.filter(item => item.id !== ticket.id))}>Close view</button>
     </article>)}
     {!!openTickets.length && hasPermission(auth?.user, "service_orders.decide") && <div className="my-4 rounded border p-4"><p>Selected Pay total: ${(openTickets.filter(ticket => choices[ticket.id] === "pay").reduce((sum, ticket) => sum + (ticket.allocation?.actual_cents || 0), 0) / 100).toFixed(2)}</p><p>Every open ticket above needs a decision. Browsing the list below does not select tickets or change their state.</p><button disabled={busy} onClick={submitDecisions} className="mt-2 rounded bg-primary p-2 text-white">Apply Pay / Hold decisions</button></div>}
+    <CheckoutQuotePreview tickets={tickets} />
     <button disabled={busy} onClick={() => load(1, "printed")} className="my-4 rounded border px-4 py-2">See all printed service orders</button>
     <button disabled={busy} onClick={() => load(1, "HELD")} className="m-2 rounded border px-4 py-2">Held orders</button>
     <button disabled={busy} onClick={() => load(1, "READY_TO_PAY")} className="m-2 rounded border px-4 py-2">Ready to pay orders</button>
