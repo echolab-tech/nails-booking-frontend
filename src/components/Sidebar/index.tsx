@@ -570,6 +570,17 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
                               List
                             </Link>
                           </li>
+                          <li>
+                            {/* Frame 4 (F4-03): khách trả lời No ở bước kiểm tra trùng thông tin */}
+                            <Link
+                              href="/customers/denied"
+                              className={`group relative flex items-center gap-2.5 rounded-md px-4 font-medium text-bodydark2 duration-300 ease-in-out hover:text-white ${
+                                pathname === "/customers/denied" && "text-white"
+                              }`}
+                            >
+                              Customer Denied
+                            </Link>
+                          </li>
                         </ul>
                       </div>
                       {/* <!-- Dropdown Menu End --> */}
