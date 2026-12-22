@@ -201,6 +201,11 @@ const WaitList = () => {
                       {/* Desired Time — đúng giờ đã chọn, không đổi múi giờ */}
                       <td className="border-b border-[#eee] px-4 py-5 dark:border-strokedark">
                         {formatWallTime(group.items[0]?.wait_list_detail?.desired_time)}
+                        {/* Frame 4 (F4-09): khách đặt online vào Waiting list với khoảng Between – To */}
+                        {group.items[0]?.wait_list_detail?.desired_time_to &&
+                        group.items[0].wait_list_detail.desired_time_to !== group.items[0].wait_list_detail.desired_time
+                          ? ` – ${formatWallTime(group.items[0].wait_list_detail.desired_time_to).split(" ").slice(1).join(" ")}`
+                          : ""}
                       </td>
                       <td className="border-b border-[#eee] px-4 py-5 dark:border-strokedark">
                         <span

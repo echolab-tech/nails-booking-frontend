@@ -2,6 +2,7 @@ import Link from "next/link";
 import DarkModeSwitcher from "./DarkModeSwitcher";
 import DropdownMessage from "./DropdownMessage";
 import DropdownNotification from "./DropdownNotification";
+import CustomerDeniedAlert from "./CustomerDeniedAlert";
 import DropdownUser from "./DropdownUser";
 import Image from "next/image";
 
@@ -107,6 +108,9 @@ const Header = (props: {
             {/* <!-- Dark Mode Toggler --> */}
             <DarkModeSwitcher />
             {/* <!-- Dark Mode Toggler --> */}
+
+            {/* Frame 4 (F4-03): báo Customer Denied có tiếng */}
+            <CustomerDeniedAlert />
 
             {/* <!-- Notification Menu Area --> */}
             <DropdownNotification />
