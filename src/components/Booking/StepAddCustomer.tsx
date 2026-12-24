@@ -12,6 +12,7 @@ import {
   getAllCustomer,
 } from "@/services/customer.service";
 import { toast } from "react-toastify";
+import { apiErrorMessage } from "@/lib/http";
 import { useAppointment } from "@/contexts/AppointmentContext";
 import { deleteAppointment, getListAppointmentCustomer } from "@/services/appointment.service";
 
@@ -144,6 +145,10 @@ const StepAddCustomer = ({
       }
     } catch (error) {
       console.error("Error creating customer:", error);
+      toast.error(apiErrorMessage(error, "Failed to create customer."));
+      if ((error as any)?.status === 422) {
+        setSearchTerm(newCustomer.phone); // hiện hồ sơ đang giữ SĐT này để chọn
+      }
     }
     handleCloseDialog();
   };

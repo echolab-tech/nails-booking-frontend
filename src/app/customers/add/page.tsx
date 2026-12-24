@@ -12,6 +12,7 @@ import { customers, getCountry, getStatus } from "@/services/customer.service";
 import { FileInput } from "flowbite-react";
 import { parseISO } from "date-fns";
 import { toast } from "react-toastify";
+import { apiErrorMessage } from "@/lib/http";
 import BirthdayPicker from "@/components/FormElements/BirthdayPicker";
 import Select from "react-tailwindcss-select";
 import SelectStatus from "@/components/Customer/SelectStatus";
@@ -141,7 +142,7 @@ const CustomeNewForm = () => {
                   router.push("/customers/list");
                 })
                 .catch((error) => {
-                  toast.error("Failed to create customer.");
+                  toast.error(apiErrorMessage(error, "Failed to create customer."));
                 });
             }}
           >
