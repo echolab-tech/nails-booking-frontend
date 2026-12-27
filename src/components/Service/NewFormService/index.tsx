@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import "./style.scss";
 import ToggleSwitch from "./ToggleSwitch";
 import AssistantList from "./AssistantCheckboxes";
@@ -31,6 +31,10 @@ import "react-toastify/dist/ReactToastify.css";
 import { ServiceLocationType, serviceType } from "@/types/service";
 import { getLocations } from "@/services/location.service";
 import SubServices from "./SubServices";
+import { apiErrorMessage } from "@/lib/http";
+
+const cleanPrice = (value: any) =>
+  typeof value === "string" ? value.replace(/[$,\s]/g, "") : value;
 
 const ServiceSingleNew = () => {
   const [categoryData, setCategoryData] = useState<CATEGORYESHOW[]>([]);
@@ -189,11 +193,21 @@ const ServiceSingleNew = () => {
   };
 
   const CreatedServiceSchema = Yup.object().shape({
-    name: Yup.string().min(2).max(255).required(),
+    name: Yup.string()
+      .min(2, "Service name must be at least 2 characters")
+      .max(255, "Service name is too long")
+      .required("Service name is required"),
     service_category_id: Yup.string().required("Category is required"),
     serviceOptions: Yup.array().of(
       Yup.object().shape({
-        price: Yup.number().required("Price is required"),
+        price: Yup.number()
+          .transform((_, original) => {
+            const price = cleanPrice(original);
+            return price === "" || price == null ? undefined : Number(price);
+          })
+          .typeError("Price must be a number, for example 45")
+          .moreThan(0, "Price must be greater than 0")
+          .required("Price is required"),
       }),
     ),
     subServices: Yup.array().of(
@@ -204,7 +218,7 @@ const ServiceSingleNew = () => {
       }),
     ),
     serviceLocations: Yup.array()
-      .min(1, "You must select at least one item")
+      .min(1, "Please select at least one location")
       .required("This field is required"),
   });
 
@@ -213,7 +227,7 @@ const ServiceSingleNew = () => {
       name: service?.name || null,
       description: service?.discription || null,
       service_category_id: service?.category?.id || null,
-      is_booking_online: service?.is_booking_online == 1 ? true : false || true,
+      is_booking_online: service ? service.is_booking_online == 1 : true,
       is_turn: service?.is_turn == 1 ? true : false || false,
       assistantServices:
         service?.assistantServices?.map((assistant: any) => assistant?.id) ||
@@ -257,7 +271,17 @@ const ServiceSingleNew = () => {
         ) || [],
     },
     validationSchema: CreatedServiceSchema,
-    onSubmit: async (values) => {
+    onSubmit: async (formValues) => {
+      const values = {
+        ...formValues,
+        serviceOptions: formValues.serviceOptions.map((option: any) => ({
+          ...option,
+          price: cleanPrice(option.price),
+          serviceOptionAssistants: option.serviceOptionAssistants?.map(
+            (item: any) => ({ ...item, price: cleanPrice(item.price) }),
+          ),
+        })),
+      };
       try {
         if (id) {
           const response = await updateService(id, values);
@@ -274,14 +298,28 @@ const ServiceSingleNew = () => {
         router.push("/services/list");
       } catch (error) {
         console.error("Error submitting form:", error);
-        toast.error("Error submitting form: " + error);
+        toast.error(
+          apiErrorMessage(error, "The service could not be saved. Please try again."),
+        );
       }
     },
     enableReinitialize: true,
   });
 
+  // Nút lưu nằm cuối form dài: đưa người dùng tới ô sai đầu tiên, nếu không sẽ tưởng nút bị hỏng
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!formik.submitCount || formik.isSubmitting || formik.isValid) return;
+    toast.error("Please check the fields marked in red.", {
+      toastId: "service-form",
+    });
+    formRef.current
+      ?.querySelector(".form-error")
+      ?.scrollIntoView({ block: "center" });
+  }, [formik.submitCount, formik.isSubmitting]);
+
   return (
-    <div className="grid grid-cols-1 gap-12">
+    <div ref={formRef} className="grid grid-cols-1 gap-12">
       <div className="flex flex-col gap-9">
         <div className="rounded-sm border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark">
           <div className="border-b border-stroke px-6.5 py-4 dark:border-strokedark">
@@ -309,7 +347,7 @@ const ServiceSingleNew = () => {
                     <ErrorMessage
                       name="name"
                       component="div"
-                      className="text-red"
+                      className="form-error text-red"
                     />
                   </div>
                   <div className="w-full xl:w-1/2">
@@ -331,7 +369,7 @@ const ServiceSingleNew = () => {
                     <ErrorMessage
                       name="service_category_id"
                       component="div"
-                      className="text-red"
+                      className="form-error text-red"
                     />
                   </div>
                 </div>
@@ -433,7 +471,7 @@ const ServiceSingleNew = () => {
                 <ErrorMessage
                   name="serviceLocations"
                   component="div"
-                  className="text-red"
+                  className="form-error text-red"
                 />
               </div>
               <div className="border-assistant p-6.5">

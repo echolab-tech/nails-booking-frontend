@@ -28,13 +28,19 @@ const CategoryNew = () => {
   >([]);
 
   useEffect(() => {
-    fetchCategory();
+    if (id) fetchCategory();
     fetchServiceSummary();
   }, []);
 
   const fetchCategory = async () => {
     const result = await getCategoryById(id);
-    setCategory(result?.data?.data);
+    const data = result?.data?.data;
+    if (!data) {
+      toast.error("This category could not be loaded.");
+      router.push("/category/list");
+      return;
+    }
+    setCategory(data);
   };
   const fetchServiceSummary = async () => {
     const result = await getServiceSummaries(null, true);

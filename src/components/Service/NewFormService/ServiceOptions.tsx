@@ -111,7 +111,7 @@ const ServiceOptions = ({
                   <ErrorMessage
                     name={`serviceOptions.${opindex}.price`}
                     component="div"
-                    className="text-red"
+                    className="form-error text-red"
                   />
                 </div>
               </div>
