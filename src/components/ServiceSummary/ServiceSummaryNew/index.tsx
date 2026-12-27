@@ -31,7 +31,7 @@ const ServiceSummaryNew = () => {
   const [serviceSummary, setServiceSummary] = useState<ServiceSummaryType>();
 
   useEffect(() => {
-    fetchCategory();
+    if (id) fetchCategory();
   }, []);
 
   const fetchCategory = async () => {
