@@ -49,6 +49,7 @@ const ServiceOptions = ({
                   <div className="flex w-full items-center justify-end xl:w-1/2">
                     <div className="ml-auto">
                       <button
+                        type="button"
                         onClick={() =>
                           removeFromList(
                             opindex,
